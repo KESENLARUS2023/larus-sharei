@@ -320,6 +320,7 @@ function toFirestorePatch(record) {
 }
 
 function clearFormAfterSave() {
+  document.getElementById('edit-banner').hidden = true;
   document.getElementById('f-note').value = '';
   document.getElementById('f-other-content').value = '';
   document.getElementById('f-other-amount').value = '';
@@ -335,9 +336,8 @@ function setSelectValue(id, value) {
 }
 
 /* 一覧の記録を入力フォームに読み込んで編集を始める */
-function startEdit(record) {
-  editingId = record.id;
-  document.getElementById('f-date').value = record.date || todayLocal();
+/* 記録の内容（日付以外）を入力タブのフォームに読み込む。編集・同じ内容で新しく登録の両方で使う */
+function fillFormFromRecord(record) {
   setSelectValue('f-role', record.role);
   setSelectValue('f-gametype', record.gametype);
   setSelectValue('f-location', record.location);
@@ -361,7 +361,15 @@ function startEdit(record) {
   updateUnitAmount();
   syncAllSegments();
   renderNameChips();
+}
 
+function startEdit(record) {
+  editingId = record.id;
+  document.getElementById('f-date').value = record.date || todayLocal();
+  fillFormFromRecord(record);
+
+  document.getElementById('edit-banner-title').textContent = '記録を編集中';
+  document.getElementById('btn-edit-cancel').textContent = '編集をやめる';
   document.getElementById('edit-banner-text').textContent = `${record.date}　${record.name}　${roleLabel(record.role)}`;
   const calc = record.role === 'other' ? Number(record.amount) : calcAmount(record.role, record);
   document.getElementById('edit-banner-note').textContent =
@@ -370,6 +378,27 @@ function startEdit(record) {
       : '';
   document.getElementById('edit-banner').hidden = false;
   document.getElementById('name-hint').textContent = '編集中は1人だけ選べます';
+  switchTab('entry');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/* 元の記録は変えず、同じ内容を入れた状態で新規登録を始める。日付は今日にし、利用者に確認してもらう */
+function startCopy(record) {
+  editingId = null;
+  document.getElementById('f-date').value = todayLocal();
+  fillFormFromRecord(record);
+
+  document.getElementById('edit-banner-title').textContent = '同じ内容で新しく登録';
+  document.getElementById('btn-edit-cancel').textContent = '登録をやめる';
+  document.getElementById('edit-banner-text').textContent = `元の記録：${record.date}　${record.name}　${roleLabel(record.role)}`;
+  const calc = record.role === 'other' ? Number(record.amount) : calcAmount(record.role, record);
+  document.getElementById('edit-banner-note').textContent =
+    '日付は今日にしています。活動した日に直してから登録してください。' +
+    (calc !== Number(record.amount)
+      ? `元の記録の支給額（${yen(record.amount)}）は一覧で修正されたものなので、今回は入力内容から計算した金額（${yen(calc)}）になります。`
+      : '');
+  document.getElementById('edit-banner').hidden = false;
+  document.getElementById('name-hint').textContent = '複数選ぶと、同じ内容でまとめて登録できます';
   switchTab('entry');
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -688,6 +717,7 @@ function initRowMenu() {
   menu.setAttribute('role', 'menu');
   menu.innerHTML =
     '<button type="button" role="menuitem" data-action="edit">編集する</button>' +
+    '<button type="button" role="menuitem" data-action="copy">同じ内容で新しく登録</button>' +
     '<button type="button" role="menuitem" data-action="delete" class="danger">削除する</button>';
   document.body.appendChild(menu);
   menu.addEventListener('click', (e) => {
@@ -696,6 +726,7 @@ function initRowMenu() {
     const record = rowMenuRecord;
     closeRowMenu();
     if (item.dataset.action === 'edit') startEdit(record);
+    else if (item.dataset.action === 'copy') startCopy(record);
     else confirmDeleteRecord(record);
   });
   document.addEventListener('click', (e) => {
